@@ -1,0 +1,17 @@
+[project]
+name = "fintech-risk"
+version = "0.2.0"
+description = "Financial risk prediction APIs, MCP server, and monitoring dashboard"
+readme = "README.md"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

@@ -1,0 +1,11 @@
+.venv/
+.git/
+.vscode/
+Notebook/
+tests/
+__pycache__/
+*.pyc
+*.ipynb
+*.pdf
+data/raw/
+.env

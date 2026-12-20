@@ -1,0 +1,107 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: fintech_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fintech_dev_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d fintech_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  db-init:
+    build: .
+    command: ["python", "-m", "src.database.init_db"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:-fintech_dev_password}@postgres:5432/fintech_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  fraud-api:
+    build: .
+    command: ["python", "-m", "uvicorn", "src.fraud_api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      FINTECH_API_KEY: ${FINTECH_API_KEY:-}
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  credit-api:
+    build: .
+    command: ["python", "-m", "uvicorn", "src.credit_api.main:app", "--host", "0.0.0.0", "--port", "8001"]
+    environment:
+      FINTECH_API_KEY: ${FINTECH_API_KEY:-}
+    ports:
+      - "8001:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  churn-api:
+    build: .
+    command: ["python", "-m", "uvicorn", "src.churn_api.main:app", "--host", "0.0.0.0", "--port", "8002"]
+    environment:
+      FINTECH_API_KEY: ${FINTECH_API_KEY:-}
+    ports:
+      - "8002:8002"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  risk-mcp:
+    build: .
+    command: ["python", "-m", "src.risk_mcp.server"]
+    environment:
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: 9000
+      FRAUD_API_URL: http://fraud-api:8000
+      CREDIT_API_URL: http://credit-api:8001
+      CHURN_API_URL: http://churn-api:8002
+      FINTECH_API_KEY: ${FINTECH_API_KEY:-}
+    ports:
+      - "9000:9000"
+    depends_on:
+      fraud-api:
+        condition: service_healthy
+      credit-api:
+        condition: service_healthy
+      churn-api:
+        condition: service_healthy
+
+  dashboard:
+    build: .
+    command: ["streamlit", "run", "dashboard/app.py", "--server.address=0.0.0.0", "--server.port=8501"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:-fintech_dev_password}@postgres:5432/fintech_db
+      FRAUD_API_URL: http://fraud-api:8000
+      CREDIT_API_URL: http://credit-api:8001
+      CHURN_API_URL: http://churn-api:8002
+      RISK_MCP_URL: http://risk-mcp:9000/mcp
+      OLLAMA_CHAT_URL: ${OLLAMA_CHAT_URL:-http://host.docker.internal:11434/api/chat}
+      FINTECH_API_KEY: ${FINTECH_API_KEY:-}
+    ports:
+      - "8501:8501"
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+      risk-mcp:
+        condition: service_started
+
+volumes:
+  pgdata:
