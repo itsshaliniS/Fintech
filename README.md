@@ -205,8 +205,6 @@ The test suite covers all three FastAPI apps (via `TestClient`), async MCP tool 
 python -m unittest discover -s tests -v
 ```
 
-You don't need PostgreSQL or Ollama running to execute the tests. GitHub Actions runs the same command on push and pull requests to `main`.
-
 ## Limitations & things to know
 
 - This is a learning/demo setup, not production risk infrastructure. Don't use the outputs to make actual credit, fraud, or retention decisions.
